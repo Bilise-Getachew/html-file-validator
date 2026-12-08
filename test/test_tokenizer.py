@@ -49,6 +49,23 @@ class TokenizerTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             tokenize("</>")
+    def test_attributes_must_be_separated(self):
+        with self.assertRaises(ValueError):
+            tokenize('<p title="Hello"class="main">')
+
+    def test_invalid_tag_name(self):
+        with self.assertRaises(ValueError):
+            tokenize("<p!>")
+
+    def test_unquoted_attribute(self):
+        with self.assertRaises(ValueError):
+            tokenize("<p title=hello>")
+
+    def test_valid_tag_with_number(self):
+        tokens = tokenize("<h1>Hello</h1>")
+        self.assertEqual(tokens[0].kind, "OPENING_TAG")
+        self.assertEqual(tokens[1].kind, "TEXT")
+        self.assertEqual(tokens[2].kind, "CLOSING_TAG")
 
 
 if __name__ == "__main__":
