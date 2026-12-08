@@ -4,8 +4,8 @@ from validator import validate
 
 
 class ValidatorTests(unittest.TestCase):
-    # valid documents and edge cases that should pass
-    def test_valid_documents(self):
+    # stuff that should pass validation
+    def test_valid_docs(self):
         page = """<!DOCTYPE html>
 <html>
 <head>
@@ -18,6 +18,7 @@ class ValidatorTests(unittest.TestCase):
 </html>"""
         self.assertIsNone(validate(page))
 
+        # uppercase tags
         upper = """<!DOCTYPE html>
 <HTML>
 <HEAD></HEAD>
@@ -25,6 +26,7 @@ class ValidatorTests(unittest.TestCase):
 </HTML>"""
         self.assertIsNone(validate(upper))
 
+        # void tags with and without /
         voids = """<!DOCTYPE html>
 <html>
 <head>
@@ -33,13 +35,16 @@ class ValidatorTests(unittest.TestCase):
 </head>
 <body>
     <img src="photo.png"/>
+    <input type="text">
+    <input type="submit"/>
     <br>
     <hr/>
 </body>
 </html>"""
         self.assertIsNone(validate(voids))
 
-        with_comments = """<!-- Before document -->
+        # comments before, inside, and after
+        commented = """<!-- Before document -->
 <!DOCTYPE html>
 <html>
 <!-- Between root and head -->
@@ -48,39 +53,56 @@ class ValidatorTests(unittest.TestCase):
 <body>Hello</body>
 </html>
 <!-- After document -->"""
-        self.assertIsNone(validate(with_comments))
+        self.assertIsNone(validate(commented))
 
-    def test_line_number_in_error(self):
+    def test_error_messages_and_lines(self):
         # <p> opens on line 5 and never closes
-        doc = """<!DOCTYPE html>
+        unclosed_p = """<!DOCTYPE html>
 <html>
 <head></head>
 <body>
     <p>Hello"""
         with self.assertRaisesRegex(ValueError, "Line 5"):
-            validate(doc)
+            validate(unclosed_p)
 
-    # missing required structure
+        # mismatched tag message on line 5
+        mismatched = """<!DOCTYPE html>
+<html>
+<head></head>
+<body>
+    <p>Hello</div>
+</body>
+</html>"""
+        with self.assertRaisesRegex(
+            ValueError,
+            r"Line 5: Expected </p>, found </div>"
+        ):
+            validate(mismatched)
+
+    # missing or duplicate structure
     def test_missing_parts(self):
         # no doctype
         with self.assertRaises(ValueError):
             validate("<html><head></head><body></body></html>")
 
-        # duplicate doctype
+        # two doctypes
         with self.assertRaises(ValueError):
-            validate("<!DOCTYPE html>\n<!DOCTYPE html>\n<html><head></head><body></body></html>")
+            validate(
+                "<!DOCTYPE html>\n<!DOCTYPE html>\n"
+                "<html><head></head><body></body></html>"
+            )
 
-        # no head
+        # missing head
         with self.assertRaises(ValueError):
             validate("<!DOCTYPE html><html><body></body></html>")
 
-        # no body
+        # missing body
         with self.assertRaises(ValueError):
             validate("<!DOCTYPE html><html><head></head></html>")
 
-    # bad order, extra children, bad nesting, or stray text
+    # bad ordering, extra children, nesting, or stray text
     def test_invalid_markup(self):
-        # head and body swapped
+        # body before head
         wrong_order = """<!DOCTYPE html>
 <html>
 <body></body>
@@ -89,7 +111,7 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(wrong_order)
 
-        # extra element directly inside <html>
+        # extra tag directly under <html>
         extra_child = """<!DOCTYPE html>
 <html>
 <head></head>
@@ -121,7 +143,7 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(unclosed)
 
-        # body nested inside head
+        # <body> inside <head>
         nested_body = """<!DOCTYPE html>
 <html>
 <head>
@@ -132,7 +154,7 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(nested_body)
 
-        # text after closing </html>
+        # text after </html>
         extra_text = """<!DOCTYPE html>
 <html>
 <head></head>
